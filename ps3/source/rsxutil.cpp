@@ -6,8 +6,6 @@
 #include <sysutil/video.h>
 #include "rsxutil.h"
 
-#define GCM_LABEL_INDEX 255
-
 gcmContextData *context = NULL;
 
 static u32 display_width;
@@ -19,25 +17,7 @@ static u32 *depth_buffer;
 static u32 color_pitch;
 static u32 color_offset[2];
 static u32 *color_buffer[2];
-static u32 label_value = 1;
 static int first_frame = 1;
-
-static void wait_finish(void)
-{
-    rsxSetWriteBackendLabel(context, GCM_LABEL_INDEX, label_value);
-    rsxFlushBuffer(context);
-    while (*(volatile u32 *)gcmGetLabelAddress(GCM_LABEL_INDEX) != label_value)
-        usleep(30);
-    ++label_value;
-}
-
-static void wait_rsx_idle(void)
-{
-    rsxSetWriteBackendLabel(context, GCM_LABEL_INDEX, label_value);
-    rsxSetWaitLabel(context, GCM_LABEL_INDEX, label_value);
-    ++label_value;
-    wait_finish();
-}
 
 static void set_render_target(u32 index)
 {
@@ -62,16 +42,20 @@ static void set_render_target(u32 index)
     rsxSetSurface(context, &surface);
 }
 
-void init_screen(void *host_addr, u32 size)
+int init_screen(void *host_addr, u32 size)
 {
-    rsxInit(&context, CB_SIZE, size, host_addr);
+    if (!host_addr || rsxInit(&context, CB_SIZE, size, host_addr) != 0 || !context)
+        return 0;
 
     videoState state;
     memset(&state, 0, sizeof(state));
-    videoGetState(0, 0, &state);
+    if (videoGetState(0, 0, &state) != 0)
+        return 0;
 
     videoResolution resolution;
-    videoGetResolution(state.displayMode.resolution, &resolution);
+    if (videoGetResolution(state.displayMode.resolution, &resolution) != 0 ||
+        resolution.width == 0 || resolution.height == 0)
+        return 0;
 
     videoConfiguration config;
     memset(&config, 0, sizeof(config));
@@ -79,32 +63,39 @@ void init_screen(void *host_addr, u32 size)
     config.format = VIDEO_BUFFER_FORMAT_XRGB;
     config.pitch = resolution.width * sizeof(u32);
 
-    wait_rsx_idle();
     videoConfigure(0, &config, NULL, 0);
     gcmSetFlipMode(GCM_FLIP_VSYNC);
 
     display_width = resolution.width;
     display_height = resolution.height;
     color_pitch = display_width * sizeof(u32);
-    depth_pitch = display_width * sizeof(u32);
+    depth_pitch = display_width * sizeof(u16);
 
     color_buffer[0] = (u32 *)rsxMemalign(64, display_height * color_pitch);
     color_buffer[1] = (u32 *)rsxMemalign(64, display_height * color_pitch);
-    depth_buffer = (u32 *)rsxMemalign(64, display_height * color_pitch * 2);
+    depth_buffer = (u32 *)rsxMemalign(64, display_height * depth_pitch);
 
     if (!color_buffer[0] || !color_buffer[1] || !depth_buffer)
-        return;
+        return 0;
 
-    rsxAddressToOffset(color_buffer[0], &color_offset[0]);
-    rsxAddressToOffset(color_buffer[1], &color_offset[1]);
-    rsxAddressToOffset(depth_buffer, &depth_offset);
+    if (rsxAddressToOffset(color_buffer[0], &color_offset[0]) != 0 ||
+        rsxAddressToOffset(color_buffer[1], &color_offset[1]) != 0 ||
+        rsxAddressToOffset(depth_buffer, &depth_offset) != 0)
+        return 0;
 
     memset(color_buffer[0], 0, display_height * color_pitch);
     memset(color_buffer[1], 0, display_height * color_pitch);
-    memset(depth_buffer, 0, display_height * color_pitch * 2);
+    memset(depth_buffer, 0, display_height * depth_pitch);
 
     gcmSetDisplayBuffer(0, color_offset[0], color_pitch, display_width, display_height);
     gcmSetDisplayBuffer(1, color_offset[1], color_pitch, display_width, display_height);
+
+    curr_fb = 0;
+    first_frame = 1;
+    gcmResetFlipStatus();
+    set_render_target(0);
+    rsxFlushBuffer(context);
+    return 1;
 }
 
 u32 screen_width(void) { return display_width; }
