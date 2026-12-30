@@ -5,14 +5,19 @@ NEXORA Link is an early-stage PS3 homebrew project exploring connectivity betwee
 ## Current implementation
 
 - A PSL1GHT-based PS3 application entry point.
-- A native PS3 message-dialog startup screen that clearly reports which services are not implemented.
-- A GitHub Actions workflow that downloads a pinned PS3DEV SDK release, verifies its SHA-256 checksum, and attempts to build ELF, SELF, and PKG outputs.
+- A native PS3 message-dialog startup screen that explicitly reports which services are not implemented.
+- A reproducible GitHub Actions build using a pinned PS3DEV SDK archive and SHA-256 verification.
+- **First CI build succeeded on 2026-12-30:** ELF, SELF, and PKG were generated and the PKG artifact was uploaded.
 
-The build is not considered successful until the workflow completes and produces the package artifact. The app is not yet confirmed to launch on physical PS3 hardware.
+The successful CI build proves the project compiles and packages in the hosted build environment. It does **not** yet prove that the PKG installs or launches on a physical PS3 running HEN.
+
+## Get the current PKG
+
+Open the [successful GitHub Actions build](https://github.com/artemsamojlin14-pixel/NEXORA-Link/actions/runs/52750463226), scroll to **Artifacts**, and download **NEXORA-Link-PS3-PKG**. GitHub currently retains this artifact until 2027-01-13.
 
 ## Build
 
-Push a change under `ps3/` or manually start **Build NEXORA Link for PS3** from the repository's Actions tab. On success, download the `NEXORA-Link-PS3-PKG` artifact from that workflow run.
+Push a change under `ps3/` or manually start **Build NEXORA Link for PS3** from the repository's Actions tab.
 
 See [PS3 build notes](ps3/README.md) for details.
 
