@@ -90,10 +90,12 @@ int init_screen(void *host_addr, u32 size)
     gcmSetDisplayBuffer(0, color_offset[0], color_pitch, display_width, display_height);
     gcmSetDisplayBuffer(1, color_offset[1], color_pitch, display_width, display_height);
 
-    curr_fb = 0;
+    /* Buffer 0 is registered as the initial display buffer. Draw into
+       buffer 1 first, then flip to it on the first frame. */
+    curr_fb = 1;
     first_frame = 1;
     gcmResetFlipStatus();
-    set_render_target(0);
+    set_render_target(1);
     rsxFlushBuffer(context);
     return 1;
 }
