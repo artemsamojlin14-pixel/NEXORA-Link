@@ -1,0 +1,62 @@
+name: Build NEXORA Link for PS3
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ps3/**"
+      - ".github/workflows/build-ps3.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PS3DEV: /opt/ps3dev
+      PSL1GHT: /opt/ps3dev
+    steps:
+      - name: Check out NEXORA Link
+        uses: actions/checkout@v4
+
+      - name: Download pinned PS3DEV toolchain release
+        run: |
+          set -euo pipefail
+          mkdir -p "$PS3DEV"
+          curl --fail --location --retry 3 \
+            "https://github.com/ps3dev/ps3dev/releases/download/nightly-2026-12-28/ps3dev-linux-X64.tar.gz" \
+            -o /tmp/ps3dev-linux-X64.tar.gz
+          echo "d0160b732a991568ea13f94b53b72c12f84fa0d8d29c58e26de9ecec2150c4d5  /tmp/ps3dev-linux-X64.tar.gz" | sha256sum --check
+          tar -xzf /tmp/ps3dev-linux-X64.tar.gz -C "$PS3DEV"
+
+      - name: Verify compiler and package tools
+        run: |
+          set -euo pipefail
+          test -x "$PS3DEV/ppu/bin/ppu-gcc"
+          test -f "$PSL1GHT/ppu_rules"
+          "$PS3DEV/ppu/bin/ppu-gcc" --version
+          for tool in make_self make_self_npdrm pkg sfo package_finalize; do
+            command -v "$tool" || test -x "$PS3DEV/bin/$tool"
+          done
+
+      - name: Build ELF, SELF and PKG
+        run: |
+          set -euo pipefail
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          make -C ps3 clean
+          make -C ps3 pkg
+          test -s ps3/nexora_link.elf
+          test -s ps3/nexora_link.self
+          test -s ps3/nexora_link.pkg
+          file ps3/nexora_link.elf ps3/nexora_link.self ps3/nexora_link.pkg
+
+      - name: Upload installable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXORA-Link-PS3-PKG
+          path: ps3/nexora_link.pkg
+          if-no-files-found: error
+          retention-days: 14
