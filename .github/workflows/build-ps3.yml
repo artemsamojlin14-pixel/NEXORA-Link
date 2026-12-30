@@ -43,6 +43,13 @@ jobs:
           done
           test -s "$PS3DEV/bin/ICON0.PNG"
 
+      - name: Generate branded PS3 package artwork
+        run: |
+          set -euo pipefail
+          python3 ps3/tools/generate_assets.py
+          test -s ps3/assets/ICON0.PNG
+          test -s ps3/assets/package/PIC1.PNG
+
       - name: Build ELF, SELF and PKG
         run: |
           set -euo pipefail
@@ -53,6 +60,9 @@ jobs:
           test -s ps3/nexora_link.self
           test -s ps3/nexora_link.pkg
           file ps3/nexora_link.elf ps3/nexora_link.self ps3/nexora_link.pkg
+          PKG_BYTES=$(stat -c%s ps3/nexora_link.pkg)
+          echo "PKG size: ${PKG_BYTES} bytes"
+          test "${PKG_BYTES}" -ge 250000
 
       - name: Upload installable package
         uses: actions/upload-artifact@v4
