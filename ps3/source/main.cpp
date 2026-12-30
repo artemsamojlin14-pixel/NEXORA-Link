@@ -1,11 +1,13 @@
 #include <malloc.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 #include <unistd.h>
 #include <io/pad.h>
 #include <sysutil/sysutil.h>
 #include "rsxutil.h"
 #include "http_server.h"
+#include "qrcodegen.h"
 
 static volatile int app_running = 1;
 static int selected = 0;
@@ -23,7 +25,7 @@ static void exit_callback(u64 status, u64 param, void *userdata)
 static void draw_home(void)
 {
     u32 w = screen_width(), h = screen_height();
-    u32 s = (w >= 1200) ? 3 : 2;
+    u32 s = (h >= 700) ? 3 : 2;
     s32 left = (s32)(w / 12);
     s32 top = (s32)(h / 10);
     u32 white = 0xFFF1F5FF, muted = 0xFF91A0B8;
@@ -49,52 +51,73 @@ static void draw_home(void)
     s32 footer = (s32)h - (s32)(34 * s);
     ui_rect(0, footer, (s32)w, (s32)(34 * s), 0xFF111C2E);
     ui_text(left, footer + (s32)(10 * s), "UP DOWN SELECT BACK", muted, s - 1);
-    ui_text((s32)(w * 0.69f), footer + (s32)(10 * s), "BUILD 0.3", cyan, s - 1);
+    ui_text((s32)(w * 0.69f), footer + (s32)(10 * s), "BUILD 0.4", cyan, s - 1);
+}
+
+static void draw_qr(int x, int y, int scale, const uint8_t qr[])
+{
+    int size = qrcodegen_getSize(qr);
+    int quiet = 4;
+    ui_rect(x, y, (size + quiet * 2) * scale, (size + quiet * 2) * scale, 0xFFFFFFFF);
+    for (int yy = 0; yy < size; ++yy)
+        for (int xx = 0; xx < size; ++xx)
+            if (qrcodegen_getModule(qr, xx, yy))
+                ui_rect(x + (xx + quiet) * scale, y + (yy + quiet) * scale,
+                        scale, scale, 0xFF080D18);
 }
 
 static void draw_page(void)
 {
     u32 w = screen_width(), h = screen_height();
-    u32 s = (w >= 1200) ? 3 : 2;
-    s32 x = (s32)(w / 12), y = (s32)(h / 8);
+    u32 s = (h >= 700) ? 3 : 2;
+    s32 x = (s32)(w / 12), y = (s32)(h / 12);
     ui_clear(0xFF080D18);
     ui_rect(0, 0, (s32)w, (s32)(h / 14), 0xFF111C2E);
     ui_text(x, y, "NEXORA LINK", 0xFF42D9F5, s);
-    ui_text(x, y + (s32)(28 * s), "FEATURE STATUS", 0xFFF1F5FF, s);
-    const char *titles[5] = {"XMB STREAM", "GAME STREAM", "MEDIA TRANSFER", "SETTINGS", "IPHONE WEB LINK"};
-    ui_rect(x, y + (s32)(54 * s), (s32)(w * 0.78f), (s32)(42 * s), 0xFF17243A);
-    ui_text(x + (s32)(12 * s), y + (s32)(66 * s), titles[selected], 0xFFF1F5FF, s);
+    ui_text(x, y + (s32)(27 * s), "IPHONE QR CONNECT", 0xFFF1F5FF, s);
+
     if (selected == 4) {
-        ui_text(x, y + (s32)(118 * s), web_ready ? "HTTP SERVER: ONLINE" : "HTTP SERVER: OFFLINE",
-                web_ready ? 0xFF42D9F5 : 0xFFFFC36A, s);
-        ui_text(x, y + (s32)(148 * s), "IPHONE AND PS3 MUST SHARE WIFI.", 0xFF91A0B8, s - 1);
-        ui_text(x, y + (s32)(170 * s), "OPEN SAFARI: HTTP://PS3-IP:8080", 0xFFF1F5FF, s - 1);
-        ui_text(x, y + (s32)(192 * s), "STATUS API: /API/STATUS", 0xFF91A0B8, s - 1);
-        ui_text(x, y + (s32)(224 * s), "CROSS: RETRY SERVER IF OFFLINE", 0xFFFFC36A, s - 1);
+        char url[96];
+        uint8_t temp[qrcodegen_BUFFER_LEN_FOR_VERSION(10)];
+        uint8_t qr[qrcodegen_BUFFER_LEN_FOR_VERSION(10)];
+        const char *ip = http_server_get_ip();
+        snprintf(url, sizeof(url), "http://%s:8080/", ip);
+        int qr_ok = web_ready && strcmp(ip, "IP unavailable") != 0 &&
+            qrcodegen_encodeText(url, temp, qr, qrcodegen_Ecc_MEDIUM, 1, 10,
+                                 qrcodegen_Mask_AUTO, true);
+
+        ui_text(x, y + (s32)(62 * s), web_ready ? "SERVER ONLINE" : "SERVER OFFLINE",
+                web_ready ? 0xFF42D9F5 : 0xFFFFC36A, s - 1);
+        ui_text(x, y + (s32)(82 * s), url, 0xFF91A0B8, s - 1);
+
+        if (qr_ok) {
+            int scale = (h >= 700) ? 5 : 3;
+            int box = (qrcodegen_getSize(qr) + 8) * scale;
+            int qx = ((int)w - box) / 2;
+            int qy = (int)(h * 0.36f);
+            draw_qr(qx, qy, scale, qr);
+            ui_text(x, (s32)(h * 0.36f) + box + 8, "SCAN WITH IPHONE CAMERA", 0xFF42D9F5, s - 1);
+        } else {
+            ui_text(x, (s32)(h * 0.48f), "QR NOT AVAILABLE - CHECK NETWORK", 0xFFFFC36A, s - 1);
+        }
+        ui_text(x, (s32)(h * 0.88f), "IPHONE AND PS3 MUST SHARE WIFI", 0xFF91A0B8, s - 1);
     } else {
-        ui_text(x, y + (s32)(118 * s), "NOT AVAILABLE IN THIS BUILD", 0xFFFFC36A, s);
-        ui_text(x, y + (s32)(144 * s), "THIS SERVICE IS STILL IN DEVELOPMENT.", 0xFF91A0B8, s - 1);
-        ui_text(x, y + (s32)(164 * s), "NETWORK MEDIA AND GAME STREAMING", 0xFF91A0B8, s - 1);
-        ui_text(x, y + (s32)(182 * s), "ARE NOT IMPLEMENTED YET.", 0xFF91A0B8, s - 1);
+        ui_text(x, y + (s32)(62 * s), "FEATURE NOT AVAILABLE", 0xFFFFC36A, s);
+        ui_text(x, y + (s32)(90 * s), "SERVICE IS STILL IN DEVELOPMENT", 0xFF91A0B8, s - 1);
     }
-    ui_text(x, y + (s32)(h / 3), "CIRCLE - BACK", 0xFF42D9F5, s);
+    ui_text(x, (s32)(h - 28 * s), "CIRCLE - BACK", 0xFF42D9F5, s - 1);
 }
 
 int main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-
     void *host_addr = memalign(1024 * 1024, HOST_SIZE);
     if (!host_addr) return 1;
-
     if (!init_screen(host_addr, HOST_SIZE)) {
         free(host_addr);
         return 1;
     }
-
-    /* Defer network initialization until the user opens IPHONE WEB LINK.
-       This keeps the hardware-tested display startup independent of networking. */
     ioPadInit(7);
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, exit_callback, NULL);
 
@@ -102,7 +125,6 @@ int main(int argc, char **argv)
         padData pad;
         memset(&pad, 0, sizeof(pad));
         ioPadGetData(0, &pad);
-
         int buttons = 0;
         if (pad.BTN_UP) buttons |= 1;
         if (pad.BTN_DOWN) buttons |= 2;
@@ -120,21 +142,17 @@ int main(int argc, char **argv)
                     web_ready = http_server_start();
             }
         } else {
-            if (selected == 4 && web_ready)
-                http_server_poll();
+            if (selected == 4 && web_ready) http_server_poll();
             if ((pressed & 4) && selected == 4 && !web_ready)
                 web_ready = http_server_start();
-            if (pressed & 8)
-                page = 0;
+            if (pressed & 8) page = 0;
         }
-
         if (page == 0) draw_home();
         else draw_page();
         flip();
         sysUtilCheckCallback();
         usleep(16000);
     }
-
     ioPadEnd();
     http_server_stop();
     free(host_addr);
