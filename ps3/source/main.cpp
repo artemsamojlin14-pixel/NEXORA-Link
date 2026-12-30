@@ -77,7 +77,10 @@ int main(int argc, char **argv)
     void *host_addr = memalign(1024 * 1024, HOST_SIZE);
     if (!host_addr) return 1;
 
-    init_screen(host_addr, HOST_SIZE);
+    if (!init_screen(host_addr, HOST_SIZE)) {
+        free(host_addr);
+        return 1;
+    }
     ioPadInit(7);
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, exit_callback, NULL);
 
