@@ -1,10 +1,11 @@
 #include <string.h>
+#include <stdio.h>
 #include <unistd.h>
 #include <errno.h>
 #include <net/net.h>
 #include <net/socket.h>
 #include <netinet/in.h>
-#include <sys/select.h>
+#include <net/select.h>
 #include <sys/socket.h>
 #include "http_server.h"
 
