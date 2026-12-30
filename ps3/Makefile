@@ -2,11 +2,13 @@ ifeq ($(strip $(PSL1GHT)),)
 $(error "PSL1GHT is not set. Set PSL1GHT to the PS3DEV installation.")
 endif
 
+PS3_PROJECT_DIR := $(abspath $(dir $(firstword $(MAKEFILE_LIST))))
+
 include $(PSL1GHT)/ppu_rules
 
 # Branded XMB icon and bundled background artwork.
-ICON0    := $(CURDIR)/assets/ICON0.PNG
-PKGFILES := $(CURDIR)/assets/package
+ICON0    := $(PS3_PROJECT_DIR)/assets/ICON0.PNG
+PKGFILES := $(PS3_PROJECT_DIR)/assets/package
 
 TARGET   := nexora_link
 BUILD    := build
