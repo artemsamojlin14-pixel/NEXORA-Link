@@ -29,6 +29,14 @@ static void set_render_target(u32 index)
     surface.colorLocation[0] = GCM_LOCATION_RSX;
     surface.colorOffset[0] = color_offset[index];
     surface.colorPitch[0] = color_pitch;
+
+    /* PSL1GHT's RSX surface setup expects all MRT slots to be valid,
+       even when only color target 0 is selected. */
+    for (u32 i = 1; i < 4; ++i) {
+        surface.colorLocation[i] = GCM_LOCATION_RSX;
+        surface.colorOffset[i] = color_offset[index];
+        surface.colorPitch[i] = 64;
+    }
     surface.depthFormat = GCM_SURFACE_ZETA_Z16;
     surface.depthLocation = GCM_LOCATION_RSX;
     surface.depthOffset = depth_offset;
@@ -189,16 +197,12 @@ void ui_text(s32 x, s32 y, const char *text, u32 color, u32 scale)
 
 void flip(void)
 {
-    if (!first_frame) {
-        while (gcmGetFlipStatus() != 0) usleep(200);
-        gcmResetFlipStatus();
-    } else {
-        gcmResetFlipStatus();
-    }
-
-    gcmSetFlip(context, curr_fb);
-    rsxFlushBuffer(context);
+    /* Queue the vblank wait before the flip, matching the working
+       PSL1GHT presentation sequence used by hardware-tested ports. */
     gcmSetWaitFlip(context);
+    while (gcmSetFlip(context, curr_fb) != 0)
+        usleep(200);
+    rsxFlushBuffer(context);
 
     curr_fb ^= 1;
     set_render_target(curr_fb);
