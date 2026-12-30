@@ -1,38 +1,72 @@
 #include <malloc.h>
 #include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 #include <io/pad.h>
-#include <sysutil/msg.h>
 #include <sysutil/sysutil.h>
 #include "rsxutil.h"
 
-static volatile int dialog_result = 0;
-
-extern "C" {
-
-static void dialog_callback(msgButton button, void *userdata)
-{
-    (void)userdata;
-    if (button == MSG_DIALOG_BTN_OK || button == MSG_DIALOG_BTN_ESCAPE)
-        dialog_result = 1;
-    else if (button == MSG_DIALOG_BTN_NONE)
-        dialog_result = 1;
-}
+static volatile int app_running = 1;
+static int selected = 0;
+static int page = 0;
+static int last_buttons = 0;
 
 static void exit_callback(u64 status, u64 param, void *userdata)
 {
     (void)param;
     (void)userdata;
-    if (status == SYSUTIL_EXIT_GAME)
-        dialog_result = 1;
+    if (status == SYSUTIL_EXIT_GAME) app_running = 0;
 }
 
-static void program_exit_callback(void)
+static void draw_home(void)
 {
-    if (context) {
-        gcmSetWaitFlip(context);
-        rsxFinish(context, 1);
+    u32 w = screen_width(), h = screen_height();
+    u32 s = (w >= 1200) ? 3 : 2;
+    s32 left = (s32)(w / 12);
+    s32 top = (s32)(h / 10);
+    u32 white = 0xFFF1F5FF, muted = 0xFF91A0B8;
+    u32 cyan = 0xFF42D9F5, panel = 0xFF17243A, selected_color = 0xFF244C68;
+
+    ui_clear(0xFF080D18);
+    ui_rect(0, 0, (s32)w, (s32)(h / 18), 0xFF111C2E);
+    ui_text(left, top, "NEXORA", cyan, s + 1);
+    ui_text(left, top + (s32)(18 * s), "LINK", white, s);
+    ui_text(left, top + (s32)(38 * s), "PS3 REMOTE HUB", muted, s - 1);
+
+    s32 card_y = top + (s32)(82 * s);
+    s32 card_h = (s32)(29 * s);
+    const char *items[4] = {"XMB STREAM", "GAME STREAM", "MEDIA TRANSFER", "SETTINGS"};
+    for (int i = 0; i < 4; ++i) {
+        s32 y = card_y + i * (card_h + (s32)(8 * s));
+        ui_rect(left, y, (s32)(w * 0.70f), card_h, i == selected ? selected_color : panel);
+        ui_rect(left, y, (s32)(4 * s), card_h, i == selected ? cyan : 0xFF31415A);
+        ui_text(left + (s32)(14 * s), y + (s32)(9 * s), items[i], white, s);
+        if (i == selected) ui_text(left + (s32)(w * 0.61f), y + (s32)(9 * s), ">", cyan, s);
     }
+
+    s32 footer = (s32)h - (s32)(34 * s);
+    ui_rect(0, footer, (s32)w, (s32)(34 * s), 0xFF111C2E);
+    ui_text(left, footer + (s32)(10 * s), "UP DOWN SELECT BACK", muted, s - 1);
+    ui_text((s32)(w * 0.69f), footer + (s32)(10 * s), "BUILD 0.2 UI", cyan, s - 1);
 }
+
+static void draw_page(void)
+{
+    u32 w = screen_width(), h = screen_height();
+    u32 s = (w >= 1200) ? 3 : 2;
+    s32 x = (s32)(w / 12), y = (s32)(h / 8);
+    ui_clear(0xFF080D18);
+    ui_rect(0, 0, (s32)w, (s32)(h / 14), 0xFF111C2E);
+    ui_text(x, y, "NEXORA LINK", 0xFF42D9F5, s);
+    ui_text(x, y + (s32)(28 * s), "FEATURE STATUS", 0xFFF1F5FF, s);
+    const char *titles[4] = {"XMB STREAM", "GAME STREAM", "MEDIA TRANSFER", "SETTINGS"};
+    ui_rect(x, y + (s32)(54 * s), (s32)(w * 0.78f), (s32)(42 * s), 0xFF17243A);
+    ui_text(x + (s32)(12 * s), y + (s32)(66 * s), titles[selected], 0xFFF1F5FF, s);
+    ui_text(x, y + (s32)(118 * s), "NOT AVAILABLE IN THIS BUILD", 0xFFFFC36A, s);
+    ui_text(x, y + (s32)(144 * s), "THIS SCREEN IS AN INTERFACE PREVIEW.", 0xFF91A0B8, s - 1);
+    ui_text(x, y + (s32)(164 * s), "STREAMING AND NETWORK SERVICES ARE NOT", 0xFF91A0B8, s - 1);
+    ui_text(x, y + (s32)(182 * s), "IMPLEMENTED YET.", 0xFF91A0B8, s - 1);
+    ui_text(x, y + (s32)(h / 3), "CIRCLE - BACK", 0xFF42D9F5, s);
 }
 
 int main(int argc, char **argv)
@@ -41,30 +75,41 @@ int main(int argc, char **argv)
     (void)argv;
 
     void *host_addr = memalign(1024 * 1024, HOST_SIZE);
-    if (!host_addr)
-        return 1;
+    if (!host_addr) return 1;
 
     init_screen(host_addr, HOST_SIZE);
     ioPadInit(7);
-    atexit(program_exit_callback);
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, exit_callback, NULL);
 
-    const msgType type = (msgType)(MSG_DIALOG_NORMAL | MSG_DIALOG_BTN_TYPE_OK);
-    const char *message =
-        "NEXORA Link\n"
-        "PS3 application shell is running.\n\n"
-        "Network service: not enabled yet.\n"
-        "Media streaming: not implemented yet.\n\n"
-        "This test confirms the app can start.";
+    while (app_running) {
+        padData pad;
+        memset(&pad, 0, sizeof(pad));
+        ioPadGetData(0, &pad);
 
-    if (msgDialogOpen2(type, message, dialog_callback, NULL, NULL) < 0)
-        return 2;
+        int buttons = 0;
+        if (pad.BTN_UP) buttons |= 1;
+        if (pad.BTN_DOWN) buttons |= 2;
+        if (pad.BTN_CROSS) buttons |= 4;
+        if (pad.BTN_CIRCLE) buttons |= 8;
+        int pressed = buttons & ~last_buttons;
+        last_buttons = buttons;
 
-    while (!dialog_result) {
-        sysUtilCheckCallback();
+        if (page == 0) {
+            if (pressed & 1) selected = (selected + 3) % 4;
+            if (pressed & 2) selected = (selected + 1) % 4;
+            if (pressed & 4) page = 1;
+        } else if (pressed & 8) {
+            page = 0;
+        }
+
+        if (page == 0) draw_home();
+        else draw_page();
         flip();
+        sysUtilCheckCallback();
+        usleep(16000);
     }
 
-    msgDialogAbort();
+    ioPadEnd();
+    free(host_addr);
     return 0;
 }
