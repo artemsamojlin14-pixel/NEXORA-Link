@@ -2,12 +2,12 @@
 
 ## Phase 0 — project foundation
 - [x] Create project README and define honest capability claims.
-- [ ] Select and verify a reproducible PS3 homebrew toolchain.
-- [ ] Build a minimal ELF and package it as a PKG.
+- [x] Select and verify a reproducible PS3 homebrew toolchain in GitHub Actions.
+- [x] Build a minimal ELF and package it as a PKG in CI (2026-12-30).
 - [ ] Confirm the PKG launches on the target PS3 running HEN.
 
 ## Phase 1 — PS3 application shell
-- [ ] Create the NEXORA Link XMB-launchable application shell.
+- [x] Create the first NEXORA Link PS3 application shell (physical HEN launch still unverified).
 - [ ] Add a status screen for console, network, and service state.
 - [ ] Add settings persistence only after the underlying options exist.
 
