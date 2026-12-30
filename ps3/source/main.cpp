@@ -66,6 +66,5 @@ int main(int argc, char **argv)
     }
 
     msgDialogAbort();
-    free(host_addr);
     return 0;
 }
