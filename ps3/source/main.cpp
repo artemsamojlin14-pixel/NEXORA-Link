@@ -5,6 +5,7 @@
 #include <io/pad.h>
 #include <sysutil/sysutil.h>
 #include "rsxutil.h"
+#include "http_server.h"
 
 static volatile int app_running = 1;
 static int selected = 0;
@@ -35,8 +36,8 @@ static void draw_home(void)
 
     s32 card_y = top + (s32)(82 * s);
     s32 card_h = (s32)(29 * s);
-    const char *items[4] = {"XMB STREAM", "GAME STREAM", "MEDIA TRANSFER", "SETTINGS"};
-    for (int i = 0; i < 4; ++i) {
+    const char *items[5] = {"XMB STREAM", "GAME STREAM", "MEDIA TRANSFER", "SETTINGS", "IPHONE WEB LINK"};
+    for (int i = 0; i < 5; ++i) {
         s32 y = card_y + i * (card_h + (s32)(8 * s));
         ui_rect(left, y, (s32)(w * 0.70f), card_h, i == selected ? selected_color : panel);
         ui_rect(left, y, (s32)(4 * s), card_h, i == selected ? cyan : 0xFF31415A);
@@ -47,10 +48,10 @@ static void draw_home(void)
     s32 footer = (s32)h - (s32)(34 * s);
     ui_rect(0, footer, (s32)w, (s32)(34 * s), 0xFF111C2E);
     ui_text(left, footer + (s32)(10 * s), "UP DOWN SELECT BACK", muted, s - 1);
-    ui_text((s32)(w * 0.69f), footer + (s32)(10 * s), "BUILD 0.2 UI", cyan, s - 1);
+    ui_text((s32)(w * 0.69f), footer + (s32)(10 * s), "WEB CONTROL PANEL", cyan, s - 1);
 }
 
-static void draw_page(void)
+static void draw_page(int web_ready)
 {
     u32 w = screen_width(), h = screen_height();
     u32 s = (w >= 1200) ? 3 : 2;
@@ -59,13 +60,23 @@ static void draw_page(void)
     ui_rect(0, 0, (s32)w, (s32)(h / 14), 0xFF111C2E);
     ui_text(x, y, "NEXORA LINK", 0xFF42D9F5, s);
     ui_text(x, y + (s32)(28 * s), "FEATURE STATUS", 0xFFF1F5FF, s);
-    const char *titles[4] = {"XMB STREAM", "GAME STREAM", "MEDIA TRANSFER", "SETTINGS"};
+    const char *titles[5] = {"XMB STREAM", "GAME STREAM", "MEDIA TRANSFER", "SETTINGS", "IPHONE WEB LINK"};
     ui_rect(x, y + (s32)(54 * s), (s32)(w * 0.78f), (s32)(42 * s), 0xFF17243A);
     ui_text(x + (s32)(12 * s), y + (s32)(66 * s), titles[selected], 0xFFF1F5FF, s);
-    ui_text(x, y + (s32)(118 * s), "NOT AVAILABLE IN THIS BUILD", 0xFFFFC36A, s);
-    ui_text(x, y + (s32)(144 * s), "THIS SCREEN IS AN INTERFACE PREVIEW.", 0xFF91A0B8, s - 1);
-    ui_text(x, y + (s32)(164 * s), "STREAMING AND NETWORK SERVICES ARE NOT", 0xFF91A0B8, s - 1);
-    ui_text(x, y + (s32)(182 * s), "IMPLEMENTED YET.", 0xFF91A0B8, s - 1);
+    if (selected == 4) {
+        ui_text(x, y + (s32)(118 * s), web_ready ? "HTTP SERVER: ONLINE" : "HTTP SERVER: OFFLINE",
+                web_ready ? 0xFF42D9F5 : 0xFFFFC36A, s);
+        ui_text(x, y + (s32)(148 * s), "IPHONE AND PS3 MUST SHARE WIFI.", 0xFF91A0B8, s - 1);
+        ui_text(x, y + (s32)(170 * s), "OPEN SAFARI: HTTP://PS3-IP:8080", 0xFFF1F5FF, s - 1);
+        ui_text(x, y + (s32)(192 * s), "STATUS API: /API/STATUS", 0xFF91A0B8, s - 1);
+        ui_text(x, y + (s32)(224 * s), "WEB PANEL IS ACTIVE; TRANSFER/VIDEO", 0xFFFFC36A, s - 1);
+        ui_text(x, y + (s32)(242 * s), "ARE STILL IN DEVELOPMENT.", 0xFFFFC36A, s - 1);
+    } else {
+        ui_text(x, y + (s32)(118 * s), "NOT AVAILABLE IN THIS BUILD", 0xFFFFC36A, s);
+        ui_text(x, y + (s32)(144 * s), "THIS SERVICE IS STILL IN DEVELOPMENT.", 0xFF91A0B8, s - 1);
+        ui_text(x, y + (s32)(164 * s), "NETWORK MEDIA AND GAME STREAMING", 0xFF91A0B8, s - 1);
+        ui_text(x, y + (s32)(182 * s), "ARE NOT IMPLEMENTED YET.", 0xFF91A0B8, s - 1);
+    }
     ui_text(x, y + (s32)(h / 3), "CIRCLE - BACK", 0xFF42D9F5, s);
 }
 
@@ -81,6 +92,7 @@ int main(int argc, char **argv)
         free(host_addr);
         return 1;
     }
+    int web_ready = http_server_start();
     ioPadInit(7);
     sysUtilRegisterCallback(SYSUTIL_EVENT_SLOT0, exit_callback, NULL);
 
@@ -98,21 +110,23 @@ int main(int argc, char **argv)
         last_buttons = buttons;
 
         if (page == 0) {
-            if (pressed & 1) selected = (selected + 3) % 4;
-            if (pressed & 2) selected = (selected + 1) % 4;
+            if (pressed & 1) selected = (selected + 4) % 5;
+            if (pressed & 2) selected = (selected + 1) % 5;
             if (pressed & 4) page = 1;
         } else if (pressed & 8) {
             page = 0;
         }
 
+        http_server_poll();
         if (page == 0) draw_home();
-        else draw_page();
+        else draw_page(web_ready);
         flip();
         sysUtilCheckCallback();
         usleep(16000);
     }
 
     ioPadEnd();
+    http_server_stop();
     free(host_addr);
     return 0;
 }
