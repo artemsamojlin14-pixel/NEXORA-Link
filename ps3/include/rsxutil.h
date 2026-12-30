@@ -9,7 +9,7 @@
 
 extern gcmContextData *context;
 
-void init_screen(void *host_addr, u32 size);
+int init_screen(void *host_addr, u32 size);
 void flip(void);
 u32 screen_width(void);
 u32 screen_height(void);
