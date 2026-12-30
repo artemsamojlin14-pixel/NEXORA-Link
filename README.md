@@ -1,21 +1,24 @@
 # NEXORA Link
 
-NEXORA Link is a homebrew project exploring connectivity between a PlayStation 3 running HEN and an iPhone.
+NEXORA Link is an early-stage PS3 homebrew project exploring connectivity between a PlayStation 3 running HEN and an iPhone.
 
-## Project status
+## Current implementation
 
-Early development. No streaming or mirroring capability is claimed until it is implemented and tested on real hardware.
+- A PSL1GHT-based PS3 application entry point.
+- A native PS3 message-dialog startup screen that clearly reports which services are not implemented.
+- A GitHub Actions workflow that downloads a pinned PS3DEV SDK release, verifies its SHA-256 checksum, and attempts to build ELF, SELF, and PKG outputs.
 
-## Development approach
+The build is not considered successful until the workflow completes and produces the package artifact. The app is not yet confirmed to launch on physical PS3 hardware.
 
-1. Establish a reproducible PS3 build and packaging pipeline.
-2. Build a minimal application that launches on PS3 HEN.
-3. Add network discovery and diagnostics.
-4. Prototype and validate media-transfer and streaming protocols independently.
-5. Document iPhone-side compatibility and real-device test results.
+## Build
 
-## Important constraints
+Push a change under `ps3/` or manually start **Build NEXORA Link for PS3** from the repository's Actions tab. On success, download the `NEXORA-Link-PS3-PKG` artifact from that workflow run.
+
+See [PS3 build notes](ps3/README.md) for details.
+
+## Feature boundaries
 
 - A PS3 PKG alone cannot provide an iPhone receiver/client; compatible software or built-in iOS support is required on the phone side.
 - Screen mirroring, media-file transfer, and PS3-to-iPhone game/video streaming are separate features.
-- Resolution, frame rate, latency, and compatibility will be documented only after testing.
+- Streaming, remote play, touch controls, and mirroring are not implemented or claimed.
+- Resolution, frame rate, latency, and compatibility will be documented only after testing on real devices.
