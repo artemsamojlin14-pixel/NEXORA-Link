@@ -4,6 +4,10 @@ endif
 
 include $(PSL1GHT)/ppu_rules
 
+# Branded XMB icon and bundled background artwork.
+ICON0    := $(CURDIR)/assets/ICON0.PNG
+PKGFILES := $(CURDIR)/assets/package
+
 TARGET   := nexora_link
 BUILD    := build
 SOURCES  := source
