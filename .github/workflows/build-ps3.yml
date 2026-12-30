@@ -25,12 +25,12 @@ jobs:
       - name: Download pinned PS3DEV toolchain release
         run: |
           set -euo pipefail
-          mkdir -p "$PS3DEV"
+          mkdir -p "$(dirname "$PS3DEV")"
           curl --fail --location --retry 3 \
             "https://github.com/ps3dev/ps3dev/releases/download/nightly-2026-12-28/ps3dev-linux-X64.tar.gz" \
             -o /tmp/ps3dev-linux-X64.tar.gz
           echo "d0160b732a991568ea13f94b53b72c12f84fa0d8d29c58e26de9ecec2150c4d5  /tmp/ps3dev-linux-X64.tar.gz" | sha256sum --check
-          tar -xzf /tmp/ps3dev-linux-X64.tar.gz -C "$PS3DEV"
+          tar -xzf /tmp/ps3dev-linux-X64.tar.gz -C "$(dirname "$PS3DEV")"
 
       - name: Verify compiler and package tools
         run: |
@@ -39,8 +39,9 @@ jobs:
           test -f "$PSL1GHT/ppu_rules"
           "$PS3DEV/ppu/bin/ppu-gcc" --version
           for tool in make_self make_self_npdrm pkg sfo package_finalize; do
-            command -v "$tool" || test -x "$PS3DEV/bin/$tool"
+            test -x "$PS3DEV/bin/$tool"
           done
+          test -s "$PS3DEV/bin/ICON0.PNG"
 
       - name: Build ELF, SELF and PKG
         run: |
