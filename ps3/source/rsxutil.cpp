@@ -194,28 +194,6 @@ void ui_text(s32 x, s32 y, const char *text, u32 color, u32 scale)
     }
 }
 
-static void set_render_target(u32 index)
-{
-    gcmSurface surface;
-    memset(&surface, 0, sizeof(surface));
-    surface.colorFormat = GCM_SURFACE_X8R8G8B8;
-    surface.colorTarget = GCM_SURFACE_TARGET_0;
-    surface.colorLocation[0] = GCM_LOCATION_RSX;
-    surface.colorOffset[0] = color_offset[index];
-    surface.colorPitch[0] = color_pitch;
-    surface.depthFormat = GCM_SURFACE_ZETA_Z16;
-    surface.depthLocation = GCM_LOCATION_RSX;
-    surface.depthOffset = depth_offset;
-    surface.depthPitch = depth_pitch;
-    surface.type = GCM_SURFACE_TYPE_LINEAR;
-    surface.antiAlias = GCM_SURFACE_CENTER_1;
-    surface.width = display_width;
-    surface.height = display_height;
-    surface.x = 0;
-    surface.y = 0;
-    rsxSetSurface(context, &surface);
-}
-
 void flip(void)
 {
     if (!first_frame) {
