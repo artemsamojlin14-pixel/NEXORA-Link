@@ -1,0 +1,16 @@
+# Build outputs
+/build/
+/out/
+*.elf
+*.self
+*.pkg
+*.map
+*.o
+*.a
+*.prx
+
+# Editor and OS files
+.DS_Store
+.vscode/
+.idea/
+*.swp
